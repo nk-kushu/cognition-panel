@@ -146,6 +146,9 @@ export function createResearchAgent(
       // Large reasoning models can take minutes on a long context.
       modelTimeoutMs: 240_000,
       limits: { modelCalls: 90, toolCalls: 160 },
+      // Later model turns a tool's output stays in full before a short note replaces it. A document part and the known
+      // findings are needed while facts are filed (quotes must be exact), so they stay long; the document list is read once.
+      observationRetention: { list_documents: 2, read_document: 12, known_findings: 12 },
       ...(options.debug ? { debug: options.debug } : {}),
     }),
   });

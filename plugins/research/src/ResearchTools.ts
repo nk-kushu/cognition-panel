@@ -5,18 +5,20 @@ import type { IToolSet } from "./ToolBox";
 import { ToolUseError } from "./ToolBox";
 
 export const DOCUMENT_PART_CHARS = 20_000;
+/** Findings one propose_findings call may file; keeps an action well under kushibot's 16 KB limit. */
+export const MAX_FINDINGS_PER_CALL = 10;
+/** Known findings listed for deduplication; the compact form keeps even this many small. */
+export const MAX_KNOWN_FINDINGS = 500;
 
 /** Per-run caps; a spent cap is reported to the model, which then has to finish. */
-export type ResearchLimits = Readonly<{ documentParts: number; findings: number; links: number; planSaves: number }>;
-export const DEFAULT_RESEARCH_LIMITS: ResearchLimits = { documentParts: 30, findings: 40, links: 40, planSaves: 3 };
+export type ResearchLimits = Readonly<{ documentParts: number; findings: number; links: number; resultSaves: number }>;
+export const DEFAULT_RESEARCH_LIMITS: ResearchLimits = { documentParts: 30, findings: 40, links: 40, resultSaves: 3 };
 
 /** What the run did, for the final summary. */
 export class RunTally {
   proposed: string[] = [];
   rejected = 0;
   links = 0;
-  /** The business plan version this run saved, if any. */
-  planVersion: number | null = null;
 }
 
 /** Told to the model in the instructions; the ids must match `call`. */
@@ -26,14 +28,22 @@ export const RESEARCH_TOOL_DESCRIPTIONS = {
   read_document: 'read_document {"id":"<document id>","offset"?:0} — up to 20000 characters of the text from offset, with nextOffset (null at the end).',
   propose_finding:
     'propose_finding {"documentId":"…","section":"<section key>","statement":"…","quote":"<exact excerpt, 12-400 chars>","fact"?:{…},"headingPath"?:"…"} — files one fact for review. The quote must be copied exactly from the document.',
+  known_findings:
+    'known_findings {"sections"?:["<section key>",…]} — the findings already filed, in short form (id, section, status, statement), to avoid repeats and to link. Pass the sections you will file into; leave it out for all.',
+  propose_findings:
+    `propose_findings {"documentId":"…","findings":[{"section":"<section key>","statement":"…","quote":"<exact excerpt, 12-400 chars>","fact"?:{…},"headingPath"?:"…","link"?:{"toId":"<known finding id>","kind":"supports"|"conflicts"}},…]} — files up to ${MAX_FINDINGS_PER_CALL} facts for review in one call. Each fact gets its own result: an id, or an error to fix and send again.`,
   link_findings: 'link_findings {"fromId":"<new finding id>","toId":"<known finding id>","kind":"supports"|"conflicts"} — relates two findings.',
   set_evidence_type:
     'set_evidence_type {"documentId":"…","evidenceType":"real_user_quote"|"official_source"|"competitor_data"|"ai_brainstorm"} — classifies a document whose evidenceType is still unknown.',
-  read_idea: "read_idea {} — the app's idea: summary, problem, audience, monetization, constraints, countries (country), legal profile (legalProfile), assumptions, and whether it is clear.",
-  business_plan_overview:
-    "business_plan_overview {} — preflight (canWrite, message, missing sections), the current business plan version (blocks with statements and support, financial inputs, break-even per scenario, allInputsAssumptions) or null, and the nine block definitions with the research sections that feed them.",
-  save_business_plan:
-    'save_business_plan {"canvas":{…},"financials":{…}} — saves a new plan version. cognition refuses citations of findings that are not accepted and computes every number itself. Answers with readiness and break-even per scenario.',
+  read_idea: "read_idea {} — the app's idea: one free-text description in the person's own words (content.description), and whether it is clear enough to plan research from.",
+  search_plan_brief:
+    "search_plan_brief {} — the instructions, the idea with the research state, and the JSON outputSchema to write the search plan from. An unclear idea is refused with what is missing.",
+  save_search_plan:
+    'save_search_plan {"result":{…}} — checks and saves the search plan you wrote (one object matching search_plan_brief.outputSchema). An error says what to fix.',
+  next_action_brief:
+    'next_action_brief {} — either {"final":{…}} when no report is needed (an unclear idea, or nothing missing), or the instructions, the research state and the JSON outputSchema to write the next-action report from.',
+  save_next_action:
+    'save_next_action {"result":{…}} — checks and saves the next-action report you wrote (one object matching next_action_brief.outputSchema). An error says what to fix.',
 } as const;
 
 export type ResearchToolId = keyof typeof RESEARCH_TOOL_DESCRIPTIONS;
@@ -46,7 +56,6 @@ type Overview = {
     blockers: Array<{ message: string }>;
     sections: Array<{ key: string; findings: Array<{ findingId: string; status: string; evidence: string; statement: string; fact?: Record<string, unknown> }> }>;
   }>;
-  featuresToDrop: Array<{ title: string }>;
 };
 
 type Document = { id: string; title: string; evidenceType: string; contentMd: string };
@@ -54,7 +63,7 @@ type Document = { id: string; title: string; evidenceType: string; contentMd: st
 /** Research reads and writes for one app, all through the cognition API. */
 export class ResearchTools implements IToolSet {
   readonly ids: readonly ResearchToolId[];
-  private readonly used = { documentParts: 0, findings: 0, links: 0, planSaves: 0 };
+  private readonly used = { documentParts: 0, findings: 0, links: 0, resultSaves: 0 };
   private readonly limits: ResearchLimits;
 
   constructor(
@@ -65,6 +74,8 @@ export class ResearchTools implements IToolSet {
     /** Which tools this capability may use; read-only capabilities leave out the writers. */
     ids: readonly ResearchToolId[],
     limits: Partial<ResearchLimits> = {},
+    /** The model that writes plans and reports, stored with them. */
+    private readonly model = "research-agent",
   ) {
     this.ids = ids;
     this.limits = { ...DEFAULT_RESEARCH_LIMITS, ...limits };
@@ -80,16 +91,26 @@ export class ResearchTools implements IToolSet {
         return this.readDocument(args);
       case "propose_finding":
         return this.proposeFinding(args);
+      case "known_findings":
+        return this.knownFindings(args);
+      case "propose_findings":
+        return this.proposeFindings(args);
       case "link_findings":
         return this.linkFindings(args);
       case "set_evidence_type":
         return this.setEvidenceType(args);
       case "read_idea":
         return this.readIdea();
-      case "business_plan_overview":
-        return this.businessPlanOverview();
-      case "save_business_plan":
-        return this.saveBusinessPlan(args);
+      case "search_plan_brief":
+        this.progress("Reading the idea and the research state");
+        return this.client.get<JsonValue>(`${this.app}/research/search-plan/brief`);
+      case "save_search_plan":
+        return this.saveResult("search-plan", args);
+      case "next_action_brief":
+        this.progress("Reading the research state");
+        return this.client.get<JsonValue>(`${this.app}/research/next-action/brief`);
+      case "save_next_action":
+        return this.saveResult("next-action", args);
       default:
         throw new ToolUseError(`Unknown tool ${toolId}.`);
     }
@@ -109,7 +130,6 @@ export class ResearchTools implements IToolSet {
         failedChecks: stage.checks.filter((check) => !check.passed).map((check) => ({ id: check.id, label: check.label, now: check.detail })),
         blockers: stage.blockers.map((blocker) => blocker.message),
       })),
-      featuresToDrop: overview.featuresToDrop.map((feature) => feature.title),
       findings: overview.stages
         .flatMap((stage) => stage.sections.flatMap((section) => section.findings.map((finding) => ({ ...finding, section: section.key }))))
         .slice(0, 200)
@@ -182,6 +202,65 @@ export class ResearchTools implements IToolSet {
     }
   }
 
+  /** The known findings without stage data, quotes or facts: all an analysis needs to avoid repeats and to link. */
+  private async knownFindings(args: Record<string, unknown>): Promise<JsonValue> {
+    let wanted: Set<string> | null = null;
+    if (args.sections !== undefined) {
+      if (!Array.isArray(args.sections) || args.sections.some((key) => !sectionOf(key)))
+        throw new ToolUseError("sections must be a list of section keys from the instructions.");
+      wanted = new Set(args.sections as string[]);
+    }
+    this.progress("Reading the known findings");
+    const overview = await this.client.get<Overview>(`${this.app}/research`);
+    const all = overview.stages
+      .flatMap((stage) => stage.sections.flatMap((section) => section.findings.map((finding) => ({ ...finding, section: section.key }))))
+      .filter((finding) => !wanted || wanted.has(finding.section));
+    return {
+      total: all.length,
+      findings: all.slice(0, MAX_KNOWN_FINDINGS).map((finding) => ({
+        id: finding.findingId,
+        section: finding.section,
+        status: finding.status,
+        statement: finding.statement,
+      })),
+    };
+  }
+
+  /** Files several facts in one action, so a long document does not cost one model turn per fact. */
+  private async proposeFindings(args: Record<string, unknown>): Promise<JsonValue> {
+    const documentId = requiredString(args.documentId, "documentId");
+    if (!Array.isArray(args.findings) || args.findings.length === 0)
+      throw new ToolUseError("findings must be a non-empty list.");
+    if (args.findings.length > MAX_FINDINGS_PER_CALL)
+      throw new ToolUseError(`At most ${MAX_FINDINGS_PER_CALL} findings per call; send the rest in another call.`);
+    const results: JsonValue[] = [];
+    for (const [index, item] of (args.findings as unknown[]).entries()) {
+      if (typeof item !== "object" || item === null || Array.isArray(item)) {
+        results.push({ index, error: "Each finding must be an object." });
+        continue;
+      }
+      const finding = item as Record<string, unknown>;
+      try {
+        const filed = (await this.proposeFinding({ ...finding, documentId })) as { id: string; status: string };
+        const link = finding.link as Record<string, unknown> | undefined;
+        if (link !== undefined && link !== null) {
+          try {
+            await this.linkFindings({ fromId: filed.id, toId: link.toId, kind: link.kind });
+            results.push({ index, id: filed.id, status: filed.status, linked: true });
+          } catch (error) {
+            if (!(error instanceof ToolUseError)) throw error;
+            // The finding is filed; only the link failed, so it must not be sent again.
+            results.push({ index, id: filed.id, status: filed.status, linkError: error.message });
+          }
+        } else results.push({ index, id: filed.id, status: filed.status });
+      } catch (error) {
+        if (!(error instanceof ToolUseError)) throw error;
+        results.push({ index, error: error.message });
+      }
+    }
+    return { results };
+  }
+
   private async linkFindings(args: Record<string, unknown>): Promise<JsonValue> {
     const fromId = requiredString(args.fromId, "fromId");
     const toId = requiredString(args.toId, "toId");
@@ -209,20 +288,20 @@ export class ResearchTools implements IToolSet {
     return { clear: idea.clear, missing: idea.missing, version: idea.version, content: idea.content as JsonValue };
   }
 
-  private async businessPlanOverview(): Promise<JsonValue> {
-    this.progress("Reading the business plan");
-    const overview = await this.client.get<{ plan: PlanView | null; versions: number; blocks: unknown; preflight?: unknown }>(`${this.app}/business-plan`);
-    return { versions: overview.versions, preflight: (overview.preflight ?? null) as JsonValue, blocks: overview.blocks as JsonValue, plan: overview.plan ? summarizePlan(overview.plan) : null };
-  }
-
-  private async saveBusinessPlan(args: Record<string, unknown>): Promise<JsonValue> {
-    if (typeof args.canvas !== "object" || args.canvas === null || typeof args.financials !== "object" || args.financials === null)
-      throw new ToolUseError("save_business_plan needs canvas and financials objects.");
-    this.spend("planSaves");
-    const plan = await this.client.post<PlanView>(`${this.app}/business-plan/versions`, { canvas: args.canvas, financials: args.financials });
-    this.tally.planVersion = plan.version;
-    this.progress(`Saved business plan v${plan.version}: ${plan.readiness.confirmed} of ${plan.blocks.length} blocks confirmed`);
-    return summarizePlan(plan);
+  /** Sends a plan or report the model wrote to cognition, which checks it; a 4xx goes back to the model to fix. */
+  private async saveResult(kind: "search-plan" | "next-action", args: Record<string, unknown>): Promise<JsonValue> {
+    if (typeof args.result !== "object" || args.result === null || Array.isArray(args.result))
+      throw new ToolUseError('Pass the whole answer as {"result":{…}}, one object matching the outputSchema.');
+    this.spend("resultSaves");
+    const saved = await this.client.post<Record<string, unknown>>(`${this.app}/research/${kind}/result`, { result: args.result, model: this.model });
+    if (kind === "search-plan") {
+      const items = Array.isArray(saved.items) ? saved.items.length : 0;
+      this.progress(`Saved the search plan: ${items} items`);
+      return { saved: true, items };
+    }
+    const tasks = Array.isArray(saved.tasks) ? saved.tasks.length : 0;
+    this.progress(`Saved the next-action report: ${tasks} tasks`);
+    return { saved: true, blindSpot: (saved.blindSpot ?? null) as JsonValue, tasks };
   }
 
   private spend(kind: keyof ResearchLimits): void {
@@ -230,43 +309,6 @@ export class ResearchTools implements IToolSet {
       throw new ToolUseError(`The ${kind} limit for this run (${this.limits[kind]}) is used up. Finish with what you have.`);
     this.used[kind] += 1;
   }
-}
-
-type PlanView = {
-  version: number;
-  createdBy: string;
-  readiness: { confirmed: number; hypothesis: number; missing: number };
-  allInputsAssumptions?: boolean;
-  legalReadiness?: { confirmed: number; hypothesis: number; missing: number };
-  legal?: Array<{ key: string; status: string }>;
-  blocks: Array<{ key: string; status: string; statements: Array<{ text: string; support: string; citations: Array<{ findingId: string }> }>; gap: string | null }>;
-  currency: string;
-  inputs: Array<{ key: string; value: number; kind: string; source: string | null; note: string }>;
-  scenarios: Array<{ key: string; breakEvenMonth: number | null; profitableMonth: number | null; months: Array<{ month: number; revenue: number; profit: number; cumulative: number }> }>;
-};
-
-/** The plan without the month-by-month table: what the model needs to judge and report. */
-function summarizePlan(plan: PlanView): JsonValue {
-  return {
-    version: plan.version,
-    createdBy: plan.createdBy,
-    readiness: plan.readiness,
-    allInputsAssumptions: plan.allInputsAssumptions ?? null,
-    legalReadiness: plan.legalReadiness ?? null,
-    legal: (plan.legal ?? []).map(({ key, status }) => ({ key, status })),
-    blocks: plan.blocks.map((block) => ({
-      key: block.key,
-      status: block.status,
-      gap: block.gap,
-      statements: block.statements.map((statement) => ({ text: statement.text, support: statement.support, findingIds: statement.citations.map((citation) => citation.findingId) })),
-    })),
-    currency: plan.currency,
-    inputs: plan.inputs.map(({ key, value, kind, source, note }) => ({ key, value, kind, source, note })),
-    scenarios: plan.scenarios.map((scenario) => {
-      const month12 = scenario.months[11];
-      return { key: scenario.key, breakEvenMonth: scenario.breakEvenMonth, profitableMonth: scenario.profitableMonth, month12Revenue: month12?.revenue ?? null, month24Cumulative: scenario.months.at(-1)?.cumulative ?? null };
-    }),
-  };
 }
 
 function requiredString(value: unknown, name: string): string {

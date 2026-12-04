@@ -5,7 +5,8 @@ The agent behind cognition's general chat. It answers nothing itself: for each m
 
 | Agent | Commands |
 |---|---|
-| `research` (Research Agent, fallback) | `/analyze`, `/gaps`, `/plan`, `/sources` |
+| `research` (Research Agent, fallback) | `/analyze`, `/gaps`, `/sources`, `/search-plan`, `/next-action` |
+| `oop-coder` (OOP Coder) | `/design`, `/build`, `/files`, `/read` |
 
 ## How it chooses
 
@@ -30,5 +31,5 @@ the panel records only the router's name per turn. Losing it only drops that hin
 4. Restart Cognition Panel.
 
 ```sh
-npm test   # 17 tests, no network
+npm test   # 21 tests, no network
 ```

@@ -4,7 +4,7 @@ import {
   useAddWorkspaceMutation,
 } from "../../shared/api/kushexApi";
 import { Alert, Avatar, Button, Input, Modal, Select, Tooltip, Typography } from "antd";
-import { IconMoon, IconSun, IconSunMoon } from "@tabler/icons-react";
+import { IconMoon, IconPlus, IconSun, IconSunMoon } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { AppIcon } from "../../shared/components/AppIcon";
@@ -43,11 +43,14 @@ export function TopBar({ compact }: Readonly<{ compact?: boolean }>) {
 
   return (
     <header
-      className={`kx:flex kx:h-12 kx:shrink-0 kx:items-center kx:gap-3 kx:bg-surface kx:px-3 ${borderB}`}
+      className={`kx:flex kx:h-12 kx:shrink-0 kx:items-center kx:bg-surface kx:px-3 ${compact ? "kx:gap-2" : "kx:gap-3"} ${borderB}`}
     >
-      <Typography.Text strong className="kx:shrink-0">
-        Cognition Panel
-      </Typography.Text>
+      {/* On a phone the selects share the bar instead of pushing the page wider than the screen. */}
+      {!compact && (
+        <Typography.Text strong className="kx:shrink-0">
+          Cognition Panel
+        </Typography.Text>
+      )}
       <Select
         aria-label="Project"
         size="small"
@@ -55,7 +58,7 @@ export function TopBar({ compact }: Readonly<{ compact?: boolean }>) {
         value={project ?? undefined}
         onChange={openProject}
         options={choices.map((project) => ({ value: project.id, label: project.name }))}
-        className="kx:w-44"
+        className={compact ? "kx:min-w-0 kx:flex-1" : "kx:w-44"}
       />
       {selectedProject && (
         <>
@@ -68,11 +71,21 @@ export function TopBar({ compact }: Readonly<{ compact?: boolean }>) {
               label: workspace.path,
             }))}
             onChange={(id: string) => dispatch(workspaceSelected(id))}
-            className="kx:w-52"
+            className={compact ? "kx:min-w-0 kx:flex-1" : "kx:w-52"}
           />
-          <Button size="small" onClick={() => setAddingWorkspace(true)}>
-            Add workspace
-          </Button>
+          {compact ? (
+            <Tooltip title="Add workspace">
+              <Button
+                aria-label="Add workspace"
+                onClick={() => setAddingWorkspace(true)}
+                icon={<AppIcon icon={IconPlus} size="sm" />}
+              />
+            </Tooltip>
+          ) : (
+            <Button size="small" onClick={() => setAddingWorkspace(true)}>
+              Add workspace
+            </Button>
+          )}
           <Modal
             title="Add workspace"
             open={addingWorkspace}
@@ -115,7 +128,7 @@ export function TopBar({ compact }: Readonly<{ compact?: boolean }>) {
           className="kx:mx-auto kx:max-w-sm"
         />
       )}
-      <div className="kx:ml-auto kx:flex kx:items-center kx:gap-1">
+      <div className={`kx:flex kx:shrink-0 kx:items-center kx:gap-1 ${compact ? "" : "kx:ml-auto"}`}>
         <Tooltip title={`Color mode: ${colorMode}`}>
           <Button
             type="text"
@@ -128,7 +141,7 @@ export function TopBar({ compact }: Readonly<{ compact?: boolean }>) {
           onClick={() => void navigate(paths.settings())}
           icon={<AppIcon icon={SettingsIcon} label="Settings" />}
         />
-        <Avatar size="small" icon={<AppIcon icon={UserIcon} size="sm" />} />
+        {!compact && <Avatar size="small" icon={<AppIcon icon={UserIcon} size="sm" />} />}
       </div>
     </header>
   );

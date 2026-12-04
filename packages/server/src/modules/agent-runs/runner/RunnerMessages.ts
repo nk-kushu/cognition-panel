@@ -1,4 +1,4 @@
-import type { AgentConfiguration } from "@kushex/contracts";
+import type { AgentConfiguration, ModelTokenUsageDto } from "@kushex/contracts";
 
 /** Server → runner, over the child process IPC channel. */
 export type RunnerCommand =
@@ -27,6 +27,7 @@ export type RunnerReport =
   /** The agent's modules are imported; nothing of `chat` has run yet. */
   | Readonly<{ type: "loaded" }>
   | Readonly<{ type: "progress"; message: string }>
+  | Readonly<{ type: "usage"; usage: ModelTokenUsageDto }>
   /** A kushibot debug event, unchecked; the server validates it before storing it. */
   | Readonly<{ type: "debug"; event: unknown }>
   | Readonly<{ type: "result"; value: unknown; truncated: boolean }>

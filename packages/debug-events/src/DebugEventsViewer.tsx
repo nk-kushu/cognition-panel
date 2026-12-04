@@ -24,6 +24,7 @@ import {
   SearchIcon,
   TraceIcon,
 } from "./internal/icons";
+import { CompactProvider, useContainerCompact } from "./internal/layout";
 import { borderB } from "./internal/styles";
 import { LEVELS, filterEvents, formatDuration, type DebugLevel } from "./debugEventView";
 import {
@@ -73,6 +74,8 @@ export function DebugEventsViewer({
   recordingHelp = "Enable debug recording in the application supplying these events.",
 }: DebugEventsViewerProps) {
   const { token } = theme.useToken();
+  const [rootRef, compact] = useContainerCompact<HTMLDivElement>();
+  const controlSize = compact ? "middle" : "small";
   const style = Object.fromEntries(
     Object.entries(token).map(([key, value]) => [
       "--kxd-ant-" + key.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()),
@@ -87,6 +90,8 @@ export function DebugEventsViewer({
   const [folding, setFolding] = useState<Folding>({ base: "default", flipped: new Set() });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedTurn, setSelectedTurn] = useState<string | null>(null);
+  // A long run records thousands of events; a phone cannot draw them all at once, so the list grows in pages.
+  const [pages, setPages] = useState(1);
 
   const root = useMemo(() => buildTrace(events), [events]);
   const stats = useMemo(() => traceStats(root, events), [root, events]);
@@ -106,6 +111,10 @@ export function DebugEventsViewer({
     () => filterEvents(events, { minLevel, query, spans }),
     [events, minLevel, query, spans],
   );
+  const tailing = follow && live;
+  const rowLimit = EVENT_PAGE * pages;
+  const visibleEvents = tailing ? shown.slice(-rowLimit) : shown.slice(0, rowLimit);
+  const hiddenEvents = shown.length - visibleEvents.length;
   const first = events[0]?.event.occurredAtEpochMs ?? 0;
   const bottomRef = useRef<HTMLDivElement>(null);
   // Until something is picked, the inspector shows the agent run.
@@ -123,16 +132,21 @@ export function DebugEventsViewer({
     });
 
   return (
-    <div style={style} className="kxd:flex kxd:h-full kxd:flex-col kxd:bg-surface kxd:text-text">
+    <CompactProvider value={compact}>
+    <div
+      ref={rootRef}
+      style={style}
+      className="kxd:flex kxd:h-full kxd:min-w-0 kxd:flex-col kxd:bg-surface kxd:text-text"
+    >
       <header
-        className={`kxd:flex kxd:shrink-0 kxd:flex-col kxd:gap-3 kxd:px-4 kxd:pt-3 kxd:pb-3 ${borderB}`}
+        className={`kxd:flex kxd:shrink-0 kxd:flex-col kxd:gap-3 kxd:pt-3 kxd:pb-3 ${compact ? "kxd:px-3" : "kxd:px-4"} ${borderB}`}
       >
         <div className="kxd:flex kxd:flex-wrap kxd:items-center kxd:gap-2">
           {onBack && (
             <Tooltip title={backLabel}>
               <Button
                 type="text"
-                size="small"
+                size={controlSize}
                 onClick={onBack}
                 icon={<AppIcon icon={BackIcon} label={backLabel} />}
               />
@@ -158,7 +172,10 @@ export function DebugEventsViewer({
                 </Tooltip>
               )}
               <span className="kxd:text-xs kxd:text-text-muted">
-                started {new Date(run.startedAt).toLocaleString()}
+                started{" "}
+                {compact
+                  ? new Date(run.startedAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })
+                  : new Date(run.startedAt).toLocaleString()}
               </span>
             </>
           )}
@@ -176,7 +193,7 @@ export function DebugEventsViewer({
               <Tooltip title="Fetch new events">
                 <Button
                   type="text"
-                  size="small"
+                  size={controlSize}
                   onClick={onRefresh}
                   icon={<AppIcon icon={RefreshIcon} label="Refresh" />}
                 />
@@ -184,22 +201,27 @@ export function DebugEventsViewer({
             )}
           </div>
         </div>
-        {events.length > 0 && <StatsStrip stats={stats} />}
+        {events.length > 0 && <StatsStrip stats={stats} compact={compact} />}
         <div className="kxd:flex kxd:flex-wrap kxd:items-center kxd:gap-3">
           <Segmented<View>
-            size="small"
+            size={controlSize}
+            block={compact}
+            className={compact ? "kxd:w-full" : undefined}
             value={view}
             onChange={setView}
             options={[
               { value: "trace", label: <ViewLabel icon={TraceIcon} text="Trace" /> },
               { value: "context", label: <ViewLabel icon={ContextIcon} text="Context" /> },
-              { value: "events", label: <ViewLabel icon={EventListIcon} text="All events" /> },
+              {
+                value: "events",
+                label: <ViewLabel icon={EventListIcon} text={compact ? "Events" : "All events"} />,
+              },
             ]}
           />
           {view !== "context" && (
             <Input
               allowClear
-              size="small"
+              size={controlSize}
               aria-label="Filter"
               placeholder={
                 view === "trace"
@@ -207,7 +229,11 @@ export function DebugEventsViewer({
                   : "Filter by text, operation, ref or id"
               }
               prefix={<AppIcon icon={SearchIcon} size="sm" />}
-              className="kxd:max-w-80 kxd:min-w-48 kxd:flex-1"
+              className={
+                compact
+                  ? `kxd:min-w-0 ${view === "events" ? "kxd:basis-full" : "kxd:flex-1"}`
+                  : "kxd:max-w-80 kxd:min-w-48 kxd:flex-1"
+              }
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -215,24 +241,24 @@ export function DebugEventsViewer({
           {view === "context" ? null : view === "trace" ? (
             <span className="kxd:flex kxd:items-center kxd:gap-1">
               <Button
-                size="small"
+                size={controlSize}
                 type="text"
                 onClick={() => setFolding({ base: "open", flipped: new Set() })}
               >
-                Expand all
+                {compact ? "Expand" : "Expand all"}
               </Button>
               <Button
-                size="small"
+                size={controlSize}
                 type="text"
                 onClick={() => setFolding({ base: "default", flipped: new Set() })}
               >
-                Fold turns
+                {compact ? "Fold" : "Fold turns"}
               </Button>
             </span>
           ) : (
             <>
               <Select
-                size="small"
+                size={controlSize}
                 aria-label="Lowest level"
                 value={minLevel}
                 onChange={setMinLevel}
@@ -257,7 +283,7 @@ export function DebugEventsViewer({
         </div>
       </header>
       {(error || !recording) && (
-        <div className="kxd:px-4 kxd:pt-3">
+        <div className={compact ? "kxd:px-3 kxd:pt-3" : "kxd:px-4 kxd:pt-3"}>
           {error && <Alert className="kxd:mb-3" type="error" showIcon title={error} />}
           {!recording && (
             <Alert
@@ -309,16 +335,38 @@ export function DebugEventsViewer({
             onSelect={setSelectedId}
           />
         ) : (
-          <div className="kxd:h-full kxd:overflow-auto kxd:px-4 kxd:py-3">
+          <div className={`kxd:h-full kxd:overflow-auto kxd:py-3 ${compact ? "kxd:px-1" : "kxd:px-4"}`}>
             {shown.length === 0 ? (
               <Empty className="kxd:mt-12" description="No events match the filter." />
             ) : (
-              <EventList events={shown} first={first} />
+              <>
+                {tailing && hiddenEvents > 0 && (
+                  <MoreEvents hidden={hiddenEvents} onMore={() => setPages(pages + 1)} label="earlier" />
+                )}
+                <EventList events={visibleEvents} first={first} />
+                {!tailing && hiddenEvents > 0 && (
+                  <MoreEvents hidden={hiddenEvents} onMore={() => setPages(pages + 1)} label="more" />
+                )}
+              </>
             )}
             <div ref={bottomRef} />
           </div>
         )}
       </div>
+    </div>
+    </CompactProvider>
+  );
+}
+
+/** How many events the list draws at a time. */
+const EVENT_PAGE = 300;
+
+function MoreEvents({ hidden, onMore, label }: Readonly<{ hidden: number; onMore: () => void; label: string }>) {
+  return (
+    <div className="kxd:flex kxd:justify-center kxd:py-3">
+      <Button onClick={onMore}>
+        Show {Math.min(EVENT_PAGE, hidden)} {label} ({hidden} hidden)
+      </Button>
     </div>
   );
 }
@@ -332,7 +380,7 @@ function ViewLabel({ icon, text }: Readonly<{ icon: typeof TraceIcon; text: stri
   );
 }
 
-function StatsStrip({ stats }: Readonly<{ stats: TraceStats }>) {
+function StatsStrip({ stats, compact }: Readonly<{ stats: TraceStats; compact: boolean }>) {
   const items: readonly (readonly [string, string, string?])[] = [
     ["Duration", formatDuration(stats.durationMs)],
     ["Steps", String(stats.steps)],
@@ -342,17 +390,25 @@ function StatsStrip({ stats }: Readonly<{ stats: TraceStats }>) {
     ["Tokens", `${formatCount(stats.inputTokens)} in · ${formatCount(stats.outputTokens)} out`],
   ];
   return (
-    <dl aria-label="Run summary" className="kxd:m-0 kxd:flex kxd:flex-wrap kxd:gap-2">
+    <dl
+      aria-label="Run summary"
+      // On a phone the figures are one row to swipe through, not three rows that push the trace off the screen.
+      className={`kxd:m-0 kxd:flex kxd:gap-2 ${compact ? "kxd:-mx-3 kxd:snap-x kxd:overflow-x-auto kxd:px-3 kxd:pb-1" : "kxd:flex-wrap"}`}
+    >
       {items.map(([label, value, hint]) => (
         <Tooltip key={label} title={hint}>
-          <div className="kxd:flex kxd:min-w-24 kxd:flex-col kxd:rounded-lg kxd:bg-fill kxd:px-3 kxd:py-1.5">
+          <div
+            className={`kxd:flex kxd:min-w-24 kxd:flex-col kxd:rounded-lg kxd:bg-fill kxd:px-3 kxd:py-1.5 ${compact ? "kxd:shrink-0 kxd:snap-start" : ""}`}
+          >
             <dt className="kxd:text-[11px] kxd:text-text-muted">{label}</dt>
             <dd className="kxd:m-0 kxd:text-sm kxd:font-semibold kxd:tabular-nums">{value}</dd>
           </div>
         </Tooltip>
       ))}
       {stats.warnings + stats.errors > 0 && (
-        <div className="kxd:flex kxd:min-w-24 kxd:flex-col kxd:rounded-lg kxd:bg-warning/10 kxd:px-3 kxd:py-1.5">
+        <div
+          className={`kxd:flex kxd:min-w-24 kxd:flex-col kxd:rounded-lg kxd:bg-warning/10 kxd:px-3 kxd:py-1.5 ${compact ? "kxd:shrink-0 kxd:snap-start" : ""}`}
+        >
           <dt className="kxd:text-[11px] kxd:text-text-muted">Issues</dt>
           <dd className="kxd:m-0 kxd:text-sm kxd:font-semibold">
             <span className="kxd:text-warning">{stats.warnings} warn</span>

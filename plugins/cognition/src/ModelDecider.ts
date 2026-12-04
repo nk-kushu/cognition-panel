@@ -62,7 +62,7 @@ export class ModelDecider implements IAgentDecider {
         purpose: "route-to-agent",
         question:
           "Which agent should answer the user's latest message? Read each agent's description and the conversation. " +
-          "Keep the previous agent when the message continues its topic. Abstain only if no agent fits.",
+          "Keep the previous agent when the message continues its topic. A question about the app's own files, folders or source code, or a request to write code, belongs to the agent whose description covers files or code, not to research. Abstain only if no agent fits.",
         options: input.agents.map((agent) => agent.id),
         evidence: [
           { ref: "message", text: oneLine(input.message) },

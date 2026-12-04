@@ -1,9 +1,10 @@
-import { RESEARCH_TOOL_DESCRIPTIONS } from "../ResearchTools";
+import { MAX_FINDINGS_PER_CALL, RESEARCH_TOOL_DESCRIPTIONS } from "../ResearchTools";
 import { ToolBox } from "../ToolBox";
 import type { CapabilityContext, ICapability } from "./Capability";
-import { extractionRules, FINAL_ANSWER } from "./rules";
+import { ANALYZE_FINAL_ANSWER, extractionRules } from "./rules";
 
-const TOOLS = ["research_overview", "list_documents", "read_document", "propose_finding", "link_findings", "set_evidence_type"] as const;
+// No research_overview: its stage data and every finding's facts cost more context than the whole document, on every turn.
+const TOOLS = ["list_documents", "read_document", "known_findings", "propose_findings", "link_findings", "set_evidence_type"] as const;
 
 /** Reads one Knowledge document and files its facts into the research sections. */
 export class AnalyzeCapability implements ICapability {
@@ -17,13 +18,15 @@ export class AnalyzeCapability implements ICapability {
   instructions(): string {
     return `You are the research analyst of the cognition platform. You file evidence for a product idea into fixed research sections.
 
-1. The message names one document by id or title. Call list_documents and pick it. If none matches, answer with the list of documents and stop.
-2. Call research_overview to see the known findings.
-3. Read the document and file its facts.
+1. The message names one document by id or title. With an id, go straight to read_document. Only for a title, call list_documents
+   and pick it; if none matches, answer with the list of documents and stop.
+2. Read the whole document.
+3. Call known_findings once, with the sections you are going to file into.
+4. File the document's facts with propose_findings, up to ${MAX_FINDINGS_PER_CALL} per call.
 
 ${extractionRules()}
 
-${FINAL_ANSWER}
+${ANALYZE_FINAL_ANSWER}
 
 Tools (one call per action):
 ${TOOLS.map((id) => RESEARCH_TOOL_DESCRIPTIONS[id]).join("\n")}`;

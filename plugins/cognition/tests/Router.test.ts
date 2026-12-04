@@ -67,15 +67,17 @@ function setup(options: { decide?: string | null; previous?: string | null } = {
 
 // ── Discovery ────────────────────────────────────────────────────────────
 
-test("finds research in the real plugins folder, with commands and entry path", () => {
-  const [research] = loadTargets(PLUGINS_DIR, ["research"]);
+test("finds research and the OOP coder in the real plugins folder, with commands and entry path", () => {
+  const [research, coder] = loadTargets(PLUGINS_DIR, ["research", "oop-coder"]);
   assert.equal(research!.entry, path.join(PLUGINS_DIR, "research", "agent.ts"));
   assert.equal(research!.name, "Research Agent");
-  assert.deepEqual(research!.commands, ["/analyze", "/gaps", "/plan", "/sources"]);
+  assert.deepEqual(research!.commands, ["/analyze", "/gaps", "/sources", "/search-plan", "/next-action"]);
+  assert.equal(coder!.entry, path.join(PLUGINS_DIR, "oop-coder", "agent.ts"));
+  assert.deepEqual(coder!.commands, ["/design", "/build", "/ask", "/files", "/read"]);
 });
 
 test("the router's own manifest lists exactly the commands of its agents", () => {
-  const agents = loadTargets(PLUGINS_DIR, ["research"]);
+  const agents = loadTargets(PLUGINS_DIR, ["research", "oop-coder"]);
   assert.doesNotThrow(() => assertCommands(agents, routerCommands(path.join(PLUGINS_DIR, "cognition", "kushex-plugin.json"))));
 });
 

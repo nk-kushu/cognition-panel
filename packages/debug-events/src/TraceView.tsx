@@ -2,8 +2,10 @@ import { ExecutionDetails } from "./ExecutionDetails";
 import { Empty, Tag, Tooltip } from "antd";
 import { IconChevronRight } from "@tabler/icons-react";
 import type { RecordedDebugEventDto } from "./types";
-import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppIcon } from "./internal/AppIcon";
+import { BackBar } from "./internal/BackBar";
+import { useCompact } from "./internal/layout";
 import { borderB, borderL } from "./internal/styles";
 import {
   KIND_INFO,
@@ -41,53 +43,81 @@ export function TraceView({
   );
   const selected = findSpan(root, selectedId) ?? root;
   const total = Math.max(1, root.durationMs ?? 1);
+  const compact = useCompact();
+  // On a phone the list and the details are two screens: picking a row opens its details, and Back returns to the list.
+  const [detailOpen, setDetailOpen] = useState(false);
+  const pick = (id: string) => {
+    onSelect(id);
+    if (compact) setDetailOpen(true);
+  };
+
+  const tree = (
+    <div className="kxd:min-h-0 kxd:min-w-0 kxd:flex-1 kxd:overflow-auto">
+      <div
+        className={`kxd:sticky kxd:top-0 kxd:z-10 kxd:flex kxd:items-center kxd:gap-3 kxd:bg-surface kxd:py-1.5 kxd:text-[11px] kxd:font-medium kxd:tracking-wide kxd:text-text-muted kxd:uppercase ${compact ? "kxd:px-3" : "kxd:px-4"} ${borderB}`}
+      >
+        <span className="kxd:flex-1">What ran</span>
+        <span className="kxd:w-16 kxd:text-right">Took</span>
+        <span className="kxd:hidden kxd:w-28 kxd:md:block">When</span>
+      </div>
+      {rows.length === 0 ? (
+        <Empty
+          className="kxd:mt-12"
+          description={
+            keep ? "No step, call or event matches the filter." : "No operations recorded yet."
+          }
+        />
+      ) : (
+        <ol aria-label="Trace" className="kxd:m-0 kxd:list-none kxd:p-0 kxd:py-1">
+          {rows.map((span) => (
+            <SpanRow
+              key={span.id}
+              span={span}
+              runStart={root.startMs}
+              total={total}
+              open={keep !== null || !collapsed.has(span.id)}
+              selected={span.id === selected.id}
+              onToggle={onToggle}
+              onSelect={pick}
+            />
+          ))}
+        </ol>
+      )}
+      {root.events.length > 0 && !keep && (
+        <div className="kxd:px-4 kxd:pt-2 kxd:pb-4">
+          <button
+            type="button"
+            onClick={() => pick("root")}
+            className="kxd:cursor-pointer kxd:border-0 kxd:bg-transparent kxd:p-0 kxd:text-xs kxd:text-text-muted kxd:hover:text-primary"
+          >
+            {root.events.length} run-level {root.events.length === 1 ? "event" : "events"} outside
+            any operation →
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  if (compact)
+    return (
+      <div className="kxd:flex kxd:h-full kxd:min-h-0 kxd:flex-col">
+        {detailOpen ? (
+          <aside
+            aria-label="Span details"
+            className="kxd:min-h-0 kxd:flex-1 kxd:overflow-auto kxd:bg-surface-muted"
+          >
+            <BackBar label="Back to trace" onClick={() => setDetailOpen(false)} />
+            <Inspector span={selected} runStart={root.startMs} onSelect={onSelect} />
+          </aside>
+        ) : (
+          tree
+        )}
+      </div>
+    );
 
   return (
     <div className="kxd:grid kxd:h-full kxd:min-h-0 kxd:grid-cols-1 kxd:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] kxd:lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] kxd:lg:grid-rows-1">
-      <div className="kxd:min-h-0 kxd:overflow-auto">
-        <div
-          className={`kxd:sticky kxd:top-0 kxd:z-10 kxd:flex kxd:items-center kxd:gap-3 kxd:bg-surface kxd:px-4 kxd:py-1.5 kxd:text-[11px] kxd:font-medium kxd:tracking-wide kxd:text-text-muted kxd:uppercase ${borderB}`}
-        >
-          <span className="kxd:flex-1">What ran</span>
-          <span className="kxd:w-16 kxd:text-right">Took</span>
-          <span className="kxd:hidden kxd:w-28 kxd:md:block">When</span>
-        </div>
-        {rows.length === 0 ? (
-          <Empty
-            className="kxd:mt-12"
-            description={
-              keep ? "No step, call or event matches the filter." : "No operations recorded yet."
-            }
-          />
-        ) : (
-          <ol aria-label="Trace" className="kxd:m-0 kxd:list-none kxd:p-0 kxd:py-1">
-            {rows.map((span) => (
-              <SpanRow
-                key={span.id}
-                span={span}
-                runStart={root.startMs}
-                total={total}
-                open={keep !== null || !collapsed.has(span.id)}
-                selected={span.id === selected.id}
-                onToggle={onToggle}
-                onSelect={onSelect}
-              />
-            ))}
-          </ol>
-        )}
-        {root.events.length > 0 && !keep && (
-          <div className="kxd:px-4 kxd:pt-2 kxd:pb-4">
-            <button
-              type="button"
-              onClick={() => onSelect("root")}
-              className="kxd:cursor-pointer kxd:border-0 kxd:bg-transparent kxd:p-0 kxd:text-xs kxd:text-text-muted kxd:hover:text-primary"
-            >
-              {root.events.length} run-level {root.events.length === 1 ? "event" : "events"} outside
-              any operation →
-            </button>
-          </div>
-        )}
-      </div>
+      {tree}
       <aside
         aria-label="Span details"
         className={`kxd:min-h-0 kxd:overflow-auto kxd:bg-surface-muted ${borderL} kxd:max-lg:border-t kxd:max-lg:border-l-0 kxd:max-lg:border-solid kxd:max-lg:border-border`}
@@ -123,14 +153,15 @@ function SpanRow({
   const left = ((span.startMs - runStart) / total) * 100;
   const width = (((span.endMs ?? runStart + total) - span.startMs) / total) * 100;
   const hasChildren = span.children.length > 0;
+  const compact = useCompact();
   return (
     <li ref={row}>
       <div
-        className={`kxd:group kxd:flex kxd:items-center kxd:gap-3 kxd:px-4 kxd:py-1 ${selected ? "kxd:bg-primary/10" : "kxd:hover:bg-fill"}`}
+        className={`kxd:group kxd:flex kxd:items-center ${compact ? "kxd:min-h-11 kxd:gap-2 kxd:px-2 kxd:py-1.5" : "kxd:gap-3 kxd:px-4 kxd:py-1"} ${selected ? "kxd:bg-primary/10" : "kxd:hover:bg-fill"}`}
       >
         <div
           className="kxd:flex kxd:min-w-0 kxd:flex-1 kxd:items-center kxd:gap-1.5"
-          style={{ paddingLeft: (span.depth - 1) * 18 }}
+          style={{ paddingLeft: (span.depth - 1) * (compact ? 8 : 18) }}
         >
           <button
             type="button"
@@ -138,7 +169,7 @@ function SpanRow({
             aria-expanded={hasChildren ? open : undefined}
             disabled={!hasChildren}
             onClick={() => onToggle(span.id)}
-            className={`kxd:inline-flex kxd:size-5 kxd:shrink-0 kxd:items-center kxd:justify-center kxd:rounded kxd:border-0 kxd:bg-transparent kxd:p-0 kxd:text-text-muted ${hasChildren ? "kxd:cursor-pointer kxd:hover:bg-fill" : "kxd:opacity-0"}`}
+            className={`kxd:inline-flex kxd:shrink-0 kxd:items-center kxd:justify-center kxd:rounded kxd:border-0 kxd:bg-transparent kxd:p-0 kxd:text-text-muted ${compact ? "kxd:size-8" : "kxd:size-5"} ${hasChildren ? "kxd:cursor-pointer kxd:hover:bg-fill" : "kxd:opacity-0"}`}
           >
             <span
               className={`kxd:inline-flex kxd:transition-transform ${open ? "kxd:rotate-90" : ""}`}
@@ -157,9 +188,11 @@ function SpanRow({
             >
               <AppIcon icon={style.icon} size="sm" />
             </span>
-            <span className="kxd:flex kxd:min-w-0 kxd:flex-1 kxd:items-baseline kxd:gap-2">
+            <span
+              className={`kxd:flex kxd:min-w-0 kxd:flex-1 ${compact ? "kxd:flex-col kxd:gap-0.5" : "kxd:items-baseline kxd:gap-2"}`}
+            >
               <span
-                className={`kxd:shrink-0 kxd:text-[13px] kxd:whitespace-nowrap ${span.kind === "turn" || span.kind === "model" || span.kind === "tool" ? "" : "kxd:font-semibold"}`}
+                className={`kxd:text-[13px] ${compact ? "kxd:truncate" : "kxd:shrink-0 kxd:whitespace-nowrap"} ${span.kind === "turn" || span.kind === "model" || span.kind === "tool" ? "" : "kxd:font-semibold"}`}
               >
                 {span.title}
               </span>
@@ -168,8 +201,9 @@ function SpanRow({
                   {span.subtitle}
                 </span>
               )}
+              {compact && <Badges badges={span.badges} />}
             </span>
-            <Badges badges={span.badges} />
+            {!compact && <Badges badges={span.badges} />}
             {span.status === "running" && (
               <span className="kxd:inline-flex kxd:items-center kxd:gap-1 kxd:text-[11px] kxd:text-primary">
                 <span className="kxd:size-1.5 kxd:animate-pulse kxd:rounded-full kxd:bg-primary" />
@@ -178,7 +212,9 @@ function SpanRow({
             )}
           </button>
         </div>
-        <span className="kxd:w-16 kxd:shrink-0 kxd:text-right kxd:font-mono kxd:text-xs kxd:text-text-muted kxd:tabular-nums">
+        <span
+          className={`kxd:shrink-0 kxd:text-right kxd:font-mono kxd:text-xs kxd:text-text-muted kxd:tabular-nums ${compact ? "kxd:w-14" : "kxd:w-16"}`}
+        >
           {span.durationMs === null ? "…" : formatDuration(span.durationMs)}
         </span>
         <Tooltip

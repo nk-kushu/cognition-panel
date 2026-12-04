@@ -20,12 +20,16 @@ const pluginModules = import.meta.glob<{ default: AgentUiPlugin }>("../../../plu
 });
 const agentUiPlugins = Object.values(pluginModules).map((module) => module.default);
 
+// Served under a base path (the dev stack uses /kushex-panel/): routes and API calls live under it.
+const prefix = import.meta.env.BASE_URL.replace(/\/+$/, "");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <KushexPanel
       agentUiPlugins={agentUiPlugins}
       instanceId="standalone"
       router="browser"
+      {...(prefix ? { basename: prefix, apiBaseUrl: `${prefix}/api` } : {})}
       style={{ height: "100%" }}
     />
   </StrictMode>,

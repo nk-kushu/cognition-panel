@@ -3,6 +3,8 @@ import { Button, Empty, Segmented, Tag, Tooltip } from "antd";
 import { IconArrowNarrowDown } from "@tabler/icons-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { AppIcon } from "./internal/AppIcon";
+import { BackBar } from "./internal/BackBar";
+import { useCompact } from "./internal/layout";
 import {
   ArtifactIcon,
   ContextIcon,
@@ -65,6 +67,13 @@ type ContextViewProps = Readonly<{
  */
 export function ContextView({ model, selectedTurn, onSelectTurn, onOpenTrace }: ContextViewProps) {
   const [scale, setScale] = useState<Scale>("run");
+  const compact = useCompact();
+  // On a phone the turns and one turn's details are two screens: picking a turn opens its details, and Back returns to the turns.
+  const [detailOpen, setDetailOpen] = useState(false);
+  const pickTurn = (spanId: string) => {
+    onSelectTurn(spanId);
+    if (compact) setDetailOpen(true);
+  };
   const tools = useMemo(() => {
     const keys = new Set<string>();
     for (const session of model.sessions)
@@ -87,9 +96,8 @@ export function ContextView({ model, selectedTurn, onSelectTurn, onOpenTrace }: 
       />
     );
 
-  return (
-    <div className="kxd:grid kxd:h-full kxd:min-h-0 kxd:grid-cols-1 kxd:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] kxd:lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] kxd:lg:grid-rows-1">
-      <div className="kxd:min-h-0 kxd:overflow-auto kxd:px-4 kxd:py-3">
+  const turnList = (
+      <div className={`kxd:min-h-0 kxd:min-w-0 kxd:flex-1 kxd:overflow-auto kxd:py-3 ${compact ? "kxd:px-3" : "kxd:px-4"}`}>
         <ConceptStrip model={model} />
         <div className="kxd:mt-4 kxd:mb-2 kxd:flex kxd:flex-wrap kxd:items-center kxd:gap-3">
           <Legend model={model} tools={tools} />
@@ -126,25 +134,48 @@ export function ContextView({ model, selectedTurn, onSelectTurn, onOpenTrace }: 
                 1,
               )}
               selected={selected?.turn.spanId ?? null}
-              onSelect={onSelectTurn}
+              onSelect={pickTurn}
             />
           </Fragment>
         ))}
         <ArtifactsPanel model={model} onOpenTrace={onOpenTrace} />
         <MachineryPanel model={model} onOpenTrace={onOpenTrace} />
       </div>
+  );
+  const inspector = selected && (
+    <TurnInspector
+      session={selected.session}
+      turn={selected.turn}
+      tools={tools}
+      onOpenTrace={onOpenTrace}
+    />
+  );
+
+  if (compact)
+    return (
+      <div className="kxd:flex kxd:h-full kxd:min-h-0 kxd:flex-col">
+        {detailOpen ? (
+          <aside
+            aria-label="Turn context details"
+            className="kxd:min-h-0 kxd:flex-1 kxd:overflow-auto kxd:bg-surface-muted"
+          >
+            <BackBar label="Back to turns" onClick={() => setDetailOpen(false)} />
+            {inspector}
+          </aside>
+        ) : (
+          turnList
+        )}
+      </div>
+    );
+
+  return (
+    <div className="kxd:grid kxd:h-full kxd:min-h-0 kxd:grid-cols-1 kxd:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] kxd:lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] kxd:lg:grid-rows-1">
+      {turnList}
       <aside
         aria-label="Turn context details"
         className={`kxd:min-h-0 kxd:overflow-auto kxd:bg-surface-muted ${borderL} kxd:max-lg:border-t kxd:max-lg:border-l-0 kxd:max-lg:border-solid kxd:max-lg:border-border`}
       >
-        {selected && (
-          <TurnInspector
-            session={selected.session}
-            turn={selected.turn}
-            tools={tools}
-            onOpenTrace={onOpenTrace}
-          />
-        )}
+        {inspector}
       </aside>
     </div>
   );

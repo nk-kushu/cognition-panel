@@ -41,7 +41,7 @@ test("the registry offers /sources, read-only, with the whole guide and the no-i
   assert.equal(instructions.includes(sourceGuideText()), true);
   assert.match(instructions, /Never invent a competitor, a price, a number or a quote/);
   assert.match(instructions, /If the idea is not clear, finish at once/);
-  assert.match(instructions, /if it is empty, say so and ask for it instead of guessing the law/);
+  assert.match(instructions, /if it names none, say so and ask for it instead of guessing the law/);
   assert.doesNotMatch(instructions, /propose_finding|save_business_plan|save_source/);
 });
 

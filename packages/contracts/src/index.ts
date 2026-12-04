@@ -271,10 +271,21 @@ export type EvaluateRequest = Readonly<{ expression: string; frameId: string | n
 /** The original source of a script with a source map, otherwise the script itself. */
 export type ScriptSourceDto = Readonly<{ scriptId: string; url: string; source: string }>;
 
+/** Tokens an agent's model calls used; `cachedInputTokens` and `reasoningTokens` are parts of input and output. */
+export type ModelTokenUsageDto = Readonly<{
+  modelCalls: number;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+}>;
+
 /** Server-sent events of `GET /agent-runs/:id/events`, in order; a reconnect replays them. */
 export type AgentRunEventDto =
   | Readonly<{ type: "status"; status: AgentRunStatus }>
   | Readonly<{ type: "progress"; message: string }>
+  /** What the agent's model calls used so far; the last one is the run's total. Sent by agents that call `request.usage`. */
+  | Readonly<{ type: "usage"; usage: ModelTokenUsageDto }>
   | Readonly<{ type: "output"; stream: "stdout" | "stderr"; text: string }>
   /** What `chat` returned, as JSON; cut to a text preview when it is too large. */
   | Readonly<{ type: "result"; value: unknown; truncated: boolean }>

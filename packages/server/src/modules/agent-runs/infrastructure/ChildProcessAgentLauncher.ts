@@ -137,7 +137,7 @@ export class ChildProcessAgentLauncher implements AgentLauncher {
           });
         return;
       }
-      if (report.type === "progress") return run.emit(report);
+      if (report.type === "progress" || report.type === "usage") return run.emit(report);
       if (report.type === "debug") return launch.recordDebugEvent(report.event);
       outcome = report.type;
       run.emit(report);

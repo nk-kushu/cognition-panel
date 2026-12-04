@@ -1,0 +1,42 @@
+{
+  "id": "oop-coder",
+  "name": "OOP Coder",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "agents": [
+    {
+      "id": "oop-coder",
+      "name": "OOP Coder",
+      "description": "Works on the app's code. Choose it for any question about the app's files, folders or source code (what files exist, show or explain a file, how something works, where something is) and for requests to write code: it lists and reads the app's files to answer, and for new code it designs the classes, writes tests first, implements and fixes until the tests pass. Reads only the app's files and writes new files only inside it, only when the tests are green. Uses Chinese models.",
+      "directory": ".",
+      "entry": "agent.ts",
+      "commands": [
+        {
+          "name": "/design",
+          "argument": "<task>",
+          "description": "Design only: blueprint, hollow skeleton and tests-first, saved as drafts. Nothing is implemented"
+        },
+        {
+          "name": "/build",
+          "argument": "<task>",
+          "description": "Full run: design, skeleton, tests, implementation, test-and-fix loop, then write the files"
+        },
+        {
+          "name": "/ask",
+          "argument": "<question>",
+          "description": "Ask about the app's files or code; the agent lists and reads files to answer. Read-only"
+        },
+        {
+          "name": "/files",
+          "argument": "[folder]",
+          "description": "List the app's folder (default: the app's root). Read-only, no model"
+        },
+        {
+          "name": "/read",
+          "argument": "<file>[:from-to] ...",
+          "description": "Show up to 5 files of the app, or a line range. Read-only, no model; credentials files are refused"
+        }
+      ]
+    }
+  ]
+}

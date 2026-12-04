@@ -1,4 +1,5 @@
 import { Segmented } from "antd";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { borderT } from "../../shared/lib/styles";
@@ -23,10 +24,16 @@ export function SectionsBar() {
       mobileViewChanged(tab === "files" || tab === "notes" || tab === "agents" ? "side" : "main"),
     );
   };
+  // Seven labels do not fit a phone's width; the bar scrolls sideways and keeps the current section in view.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    bar.current?.querySelector(".kx-segmented-item-selected")?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [current]);
   return (
-    <nav aria-label="Sections" className={`kx:bg-surface kx:p-2 ${borderT}`}>
+    <nav ref={bar} aria-label="Sections" className={`kx:overflow-x-auto kx:bg-surface kx:p-2 ${borderT}`}>
       <Segmented<MobileTab>
-        block
+        className="kx:min-w-max"
+        size="large"
         value={current}
         onChange={select}
         options={[

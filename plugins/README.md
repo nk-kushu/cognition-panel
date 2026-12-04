@@ -12,6 +12,9 @@ plugins/
     prompts/
 ```
 
+The OOP coder in [`oop-coder/`](oop-coder/README.md) designs a class structure with a strong Chinese model, has light
+Chinese models write tests and then the code, and delivers only when the tests are green.
+
 The server discovers packages in `KUSHEX_PLUGINS_DIR` (default: this directory).
 There is no special Local Agents plugin, automatic folder migration, or panel
 agent creation. Add agents explicitly to a package manifest, then restart Cognition Panel.
@@ -56,6 +59,11 @@ export async function chat(request: {
   workspace: string;
   signal: AbortSignal; // aborted when the run is stopped
   progress(message: string): void; // shown as steps in the chat
+  /**
+   * Token counts so far (modelCalls, inputTokens, cachedInputTokens, outputTokens, reasoningTokens), sent to the run's
+   * event stream as `{ type: "usage" }`; the last call is the total. Pass kushibot's `IAgentRunResult.modelTokens`.
+   */
+  usage(tokens: ModelTokenUsageDto): void;
   /** kushibot's IScopedDebugRecorderFactory; absent when kushibot is not configured. */
   debug?: IScopedDebugRecorderFactory;
   /** Project settings, definitions and memory loaded by the server. */

@@ -19,6 +19,9 @@ services:
     environment:
       NODE_ENV: development
       API_PROXY_TARGET: http://backend:3000
+      # Cognition's tunnel serves the panel next to its own app, under this path. Use "/" to serve it at the root again
+      # (then set VITE_KUSHEX_PANEL_PATH= in cognition so its links match).
+      KUSHEX_BASE_PATH: ${KUSHEX_BASE_PATH:-/kushex-panel/}
       # Editor links must point at the host checkout rather than /app in Docker.
       VITE_LOCATOR_PROJECT_PATH: ${LOCATOR_PROJECT_PATH:-}
       # Polling makes source edits reliable across Docker Desktop bind mounts.

@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import type { ICapability } from "./Capability";
 import { AnalyzeCapability } from "./AnalyzeCapability";
 import { GapsCapability } from "./GapsCapability";
-import { PlanCapability } from "./PlanCapability";
 import { SourcesCapability } from "./SourcesCapability";
+import { SearchPlanCapability } from "./SearchPlanCapability";
+import { NextActionCapability } from "./NextActionCapability";
 
 /** Every capability the assistant offers, by id and by slash command. */
 export class CapabilityRegistry {
@@ -29,7 +30,7 @@ export class CapabilityRegistry {
 
   static default(): CapabilityRegistry {
     const registry = new CapabilityRegistry(
-      [new AnalyzeCapability(), new GapsCapability(), new PlanCapability(), new SourcesCapability()],
+      [new AnalyzeCapability(), new GapsCapability(), new SourcesCapability(), new SearchPlanCapability(), new NextActionCapability()],
       "gaps",
       "gaps",
     );

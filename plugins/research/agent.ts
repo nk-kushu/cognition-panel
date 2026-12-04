@@ -2,7 +2,7 @@ import type { IScopedDebugRecorderFactory } from "kushibot";
 import { resolveAppId } from "./src/AppResolver";
 import { CognitionClient, cognitionApiUrl } from "./src/CognitionClient";
 import { CapabilityRegistry } from "./src/capabilities/CapabilityRegistry";
-import { DEFAULT_FAST_MODEL, DEFAULT_MAIN_MODEL, OpenRouterModels } from "./src/OpenRouterModel";
+import { FAST_MODEL, MAIN_MODEL, OpenRouterModels } from "./src/OpenRouterModel";
 import { createResearchAgent } from "./src/ResearchAgent";
 import type { ConversationTurn } from "./src/ResearchRequest";
 import { ResearchTools, RunTally } from "./src/ResearchTools";
@@ -13,6 +13,8 @@ type ChatRequest = Readonly<{
   workspace: string;
   signal: AbortSignal;
   progress(message: string): void;
+  /** Token counts for the run's event stream; absent on an older server. */
+  usage?(tokens: Readonly<{ modelCalls: number; inputTokens: number; cachedInputTokens: number; outputTokens: number; reasoningTokens: number }>): void;
   /** Set by cognition when it starts the run: `appId`, optionally `appName` and `cognitionApiUrl`. */
   configuration?: Readonly<Record<string, unknown>>;
   /** Present because the server lists this agent in AGENTS_WITH_PROVIDER_CREDENTIALS: `openrouter`, the key saved in cognition. */
@@ -35,17 +37,15 @@ export async function chat(request: ChatRequest): Promise<string> {
 
   const apiKey = request.credentials?.openrouter || process.env.OPENROUTER_API_KEY;
   const models = await OpenRouterModels.load(apiKey, request.signal);
-  const main = process.env.RESEARCH_MODEL || DEFAULT_MAIN_MODEL;
-  const fast = process.env.RESEARCH_FAST_MODEL || DEFAULT_FAST_MODEL;
-  request.progress(`Models: ${main} (main), ${fast} (routing)`);
+  request.progress(`Models: ${MAIN_MODEL} (main), ${FAST_MODEL} (routing)`);
 
   const tally = new RunTally();
-  const shared = new ResearchTools(client, appId, request.progress, tally, []);
+  const shared = new ResearchTools(client, appId, request.progress, tally, [], {}, MAIN_MODEL);
   const agent = createResearchAgent({
     registry: CapabilityRegistry.default(),
     models: {
-      main: models.bind("main", main, "RESEARCH_MODEL"),
-      fast: models.bind("fast", fast, "RESEARCH_FAST_MODEL"),
+      main: models.bind("main", MAIN_MODEL, "MAIN_MODEL"),
+      fast: models.bind("fast", FAST_MODEL, "FAST_MODEL"),
     },
     environment: {
       // One tool set per run, so the limits hold across every tool box a capability builds.
@@ -58,9 +58,10 @@ export async function chat(request: ChatRequest): Promise<string> {
     { message: request.message, conversation: earlierTurns(request.host?.conversation ?? [], request.message) },
     { signal: request.signal, onProgress: request.progress },
   );
+  // Reported for failed runs too: a run that stops still spent its tokens.
+  request.usage?.(run.modelTokens);
   if (run.result) return run.result.answer;
-  const planSaved = tally.planVersion ? ` It saved business plan v${tally.planVersion}; see Work → Plan.` : "";
-  const done = (tally.proposed.length ? ` Before stopping it proposed ${tally.proposed.length} findings; review them in Research.` : "") + planSaved;
+  const done = tally.proposed.length ? ` Before stopping it proposed ${tally.proposed.length} findings; review them in Research.` : "";
   throw new Error(`The research agent stopped without an answer (${JSON.stringify(run.outcome).slice(0, 500)}).${done}`);
 }
 

@@ -31,6 +31,7 @@ import { EditorFontSizeContext } from "./shared/lib/editorFontSize";
 import type { KushexPanelHandle, KushexPanelOptions } from "./types";
 
 import { AgentApiContext, AgentUiPluginsContext } from "./features/plugins/AgentConfigurationPanel";
+import { OpenRouterApiContext } from "./plugin-api/OpenRouter";
 
 type KushexPanelProps = KushexPanelOptions & Readonly<{ ref?: Ref<KushexPanelHandle> }>;
 
@@ -95,7 +96,9 @@ export function KushexProvider({
         <PanelRouter mode={router} basename={basename} initialPath={initialPath}>
           <NavigationBridge navigateRef={navigateRef} onNavigate={onNavigate} />
           <AgentApiContext value={agentApi}>
-            <AgentUiPluginsContext value={agentUiPlugins}>{children}</AgentUiPluginsContext>
+            <OpenRouterApiContext value={agentApi.apiBaseUrl}>
+              <AgentUiPluginsContext value={agentUiPlugins}>{children}</AgentUiPluginsContext>
+            </OpenRouterApiContext>
           </AgentApiContext>
         </PanelRouter>
       </ThemedPanel>

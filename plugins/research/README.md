@@ -7,7 +7,6 @@ its document and each `fact` against its section. Findings it writes start as `p
 | Capability | Command | What it does |
 |---|---|---|
 | `analyze` | `/analyze <document id or title>` | Reads a Knowledge document in parts, proposes cited facts, links them to known findings, classifies the source. |
-| `plan` | `/plan` | Writes the business plan: a Lean Canvas from **accepted** findings only (each statement cites them; empty blocks get a `gap`), plus the inputs of the financial model. cognition checks the citations and computes every number. |
 | `sources` | `/sources` | Plans a search by hand: which sites (Reddit, Hacker News, G2, app stores, Meta Ad Library, search pages, Keyword Planner, Google Trends, Ads Transparency, competitor pricing pages, official legal sources) to open for this idea, what to search for on each, what to note, and which evidence type to choose when sending the page to Knowledge. Read-only; the catalog is in `src/sources.ts`. |
 | `gaps` | `/gaps` | Explains the blind spots and gives concrete next tasks. Read-only. Also the fallback. |
 
@@ -34,11 +33,11 @@ data, AI idea): it decides how much a finding weighs.
 |---|---|---|
 | `research_overview`, `list_documents` | `GET /local-apps/:id/research`, `…/knowledge/documents` | — |
 | `read_document` | `GET …/knowledge/documents/:id` (20 000 chars per part) | 30 parts |
+| `known_findings` | `GET /local-apps/:id/research`, reduced to id, section, status and statement; optional `sections` filter | — |
 | `propose_finding` | `POST /harness/findings` | 40 |
+| `propose_findings` | `POST /harness/findings` once per fact, up to 10 facts per call; an optional `link` per fact; errors come back per fact | 40 facts (shared with `propose_finding`) |
 | `link_findings` | `POST /harness/findings/:id/links` | 40 |
 | `read_idea` | `GET /local-apps/:id/idea` | — |
-| `business_plan_overview` | `GET …/business-plan` | — |
-| `save_business_plan` | `POST …/business-plan/versions` (only accepted findings may be cited) | 3 |
 | `set_evidence_type` | `PATCH …/research/documents/:id/evidence-type` (only when unknown) | — |
 
 A 4xx from cognition comes back to the model as `{ error }` so it can correct itself; 5xx and network
@@ -46,10 +45,12 @@ errors stop the run. `src/sections.ts` mirrors cognition's section list; keep th
 
 ## Models (OpenRouter, Zero Data Retention)
 
-| Role | Default | Override |
+Defined in code, in `src/OpenRouterModel.ts` (no environment variables):
+
+| Role | Constant | Model |
 |---|---|---|
-| main | `moonshotai/kimi-k3` | `RESEARCH_MODEL` |
-| fast (routing) | `deepseek/deepseek-v4.1-flash` | `RESEARCH_FAST_MODEL` |
+| main | `MAIN_MODEL` | `deepseek/deepseek-v4-flash-0731` |
+| fast (routing) | `FAST_MODEL` | `deepseek/deepseek-v4.1-flash` |
 
 ## Tests
 

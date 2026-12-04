@@ -7,7 +7,7 @@
     {
       "id": "cognition",
       "name": "Cognition",
-      "description": "Routes each message to the right agent: research analysis, blind spots, where to search by hand and the business plan go to the Research Agent. Its slash commands work here.",
+      "description": "Routes each message to the right agent: research analysis, blind spots and where to search by hand go to the Research Agent; anything about the app's own files and code (listing or reading files, explaining code, writing new code) goes to the OOP Coder. Slash commands of both work here.",
       "directory": ".",
       "entry": "agent.ts",
       "commands": [
@@ -21,12 +21,41 @@
           "description": "What are the blind spots and what to research next"
         },
         {
-          "name": "/plan",
-          "description": "Write the business plan: a Lean Canvas and a financial model from accepted findings"
-        },
-        {
           "name": "/sources",
           "description": "Where to search by hand for this idea, and what to look for on each site"
+        },
+        {
+          "name": "/search-plan",
+          "description": "Write and save the search plan: searches and AI prompts per research section"
+        },
+        {
+          "name": "/next-action",
+          "description": "Write and save the next-action report: the biggest gap and what to do next"
+        },
+        {
+          "name": "/design",
+          "argument": "<task>",
+          "description": "Code: design, hollow skeleton and tests only, saved as a draft in the app. Nothing is implemented"
+        },
+        {
+          "name": "/build",
+          "argument": "<task>",
+          "description": "Code: design, tests first, implementation and a test-and-fix loop; writes new files into the app only when the tests pass"
+        },
+        {
+          "name": "/ask",
+          "argument": "<question>",
+          "description": "Ask about the app's files or code; the agent lists and reads files to answer. Read-only"
+        },
+        {
+          "name": "/files",
+          "argument": "[folder]",
+          "description": "List the app's folder (default: the app's root). Read-only, no model"
+        },
+        {
+          "name": "/read",
+          "argument": "<file>[:from-to] ...",
+          "description": "Show up to 5 files of the app, or a line range. Read-only, no model; credentials files are refused"
         }
       ]
     }

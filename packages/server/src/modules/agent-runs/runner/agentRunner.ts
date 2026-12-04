@@ -5,7 +5,7 @@
  * (in debug mode, once breakpoints are bound). This file is not imported by the server.
  */
 import { registerHooks } from "node:module";
-import type { AgentConfiguration } from "@kushex/contracts";
+import type { AgentConfiguration, ModelTokenUsageDto } from "@kushex/contracts";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { KUSHIBOT_ENTRY_ENV, type RunnerCommand, type RunnerReport } from "./RunnerMessages.js";
@@ -19,6 +19,8 @@ type ChatRequest = Readonly<{
   workspace: string;
   signal: AbortSignal;
   progress: (message: string) => void;
+  /** Reports the tokens the agent's model calls used so far, e.g. kushibot's `IAgentRunResult.modelTokens`. */
+  usage: (tokens: ModelTokenUsageDto) => void;
   host?: unknown;
   credentials?: Readonly<Record<string, string>>;
   resume?: unknown;
@@ -98,6 +100,7 @@ async function run(command: Extract<RunnerCommand, { type: "start" }>): Promise<
       workspace: command.workspace,
       signal: controller.signal,
       progress: (message) => void report({ type: "progress", message: String(message) }),
+      usage: (tokens) => void report({ type: "usage", usage: tokenUsage(tokens) }),
       ...(command.host === undefined ? {} : { host: command.host }),
       ...(command.resume === undefined ? {} : { resume: command.resume }),
       ...(debug ? { debug: debug.factory } : {}),
@@ -120,6 +123,22 @@ async function run(command: Extract<RunnerCommand, { type: "start" }>): Promise<
   reported = true;
   process.disconnect?.();
   setTimeout(() => process.exit(0), EXIT_GRACE_MS).unref();
+}
+
+/** Keeps the five counts, each a whole number ≥ 0; anything else becomes 0. */
+function tokenUsage(tokens: unknown): ModelTokenUsageDto {
+  const value = (typeof tokens === "object" && tokens !== null ? tokens : {}) as Record<string, unknown>;
+  const count = (key: string) => {
+    const number = value[key];
+    return typeof number === "number" && Number.isSafeInteger(number) && number >= 0 ? number : 0;
+  };
+  return {
+    modelCalls: count("modelCalls"),
+    inputTokens: count("inputTokens"),
+    cachedInputTokens: count("cachedInputTokens"),
+    outputTokens: count("outputTokens"),
+    reasoningTokens: count("reasoningTokens"),
+  };
 }
 
 /** The kushibot classes the debug recording uses, from the same module the agent imports. */

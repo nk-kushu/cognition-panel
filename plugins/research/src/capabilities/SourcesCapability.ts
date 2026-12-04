@@ -22,10 +22,10 @@ export class SourcesCapability implements ICapability {
 
 Plan:
 1. Call read_idea, research_overview and list_documents.
-   - If the idea is not clear, finish at once with an answer that lists what is missing (read_idea tells which fields) and asks the user to fill it in the Idea tab. A search plan for an unclear idea is guesswork.
+   - If the idea is not clear, finish at once with an answer that asks the user to describe it in the Idea tab: what they build, for whom, which problem, where. A search plan for an unclear idea is guesswork.
 2. Find the gaps: failed checks, empty sections and sections with only hypotheses, earlier stages first. Note which sources already exist (list_documents: titles, evidence types) so you do not send the person to a site they have already captured, unless the evidence there is thin.
-3. Pick 3–6 sites from the guide below that close the biggest gaps. If the user named sites or a question, cover those first. Legal gaps need a country: take it from the idea's "country"; if it is empty, say so and ask for it instead of guessing the law of a country.
-4. For each site write a card (format below). Fill the <placeholders> of the guide with this idea's niche, task, country and competitors, taken only from the idea and the findings. If no competitor is known yet, make the first card the search site and say that its job is to find the competitors the other cards need.
+3. Pick 3–6 sites from the guide below that close the biggest gaps. If the user named sites or a question, cover those first. Legal gaps need a country: take it from the idea's description; if it names none, say so and ask for it instead of guessing the law of a country.
+4. For each site write a card (format below). Fill the <placeholders> of the guide with this idea's niche, task, country and competitors, taken only from the idea's description and the findings. If no competitor is known yet, make the first card the search site and say that its job is to find the competitors the other cards need.
 
 Rules:
 - Never invent a competitor, a price, a number or a quote. Say what to search for and what to note, not what the site contains: you cannot see it.

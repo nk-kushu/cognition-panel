@@ -7,7 +7,7 @@
     {
       "id": "research",
       "name": "Research Agent",
-      "description": "Fills cognition's Research stages: extracts cited facts from Knowledge documents (/analyze), explains the blind spots (/gaps), writes the business plan as a Lean Canvas with a financial model (/plan) and tells you where to search by hand and what to look for on each site (/sources). Writes only proposed findings through the cognition API.",
+      "description": "Fills cognition's Research stages: extracts cited facts from Knowledge documents (/analyze), explains the blind spots (/gaps) and tells you where to search by hand and what to look for on each site (/sources). Writes the loop's search plan (/search-plan) and next-action report (/next-action). Writes only proposed findings through the cognition API.",
       "directory": ".",
       "entry": "agent.ts",
       "commands": [
@@ -21,12 +21,16 @@
           "description": "What are the blind spots and what to research next"
         },
         {
-          "name": "/plan",
-          "description": "Write the business plan: a Lean Canvas and a financial model from accepted findings"
-        },
-        {
           "name": "/sources",
           "description": "Where to search by hand for this idea, and what to look for on each site"
+        },
+        {
+          "name": "/search-plan",
+          "description": "Write and save the search plan: searches and AI prompts per research section"
+        },
+        {
+          "name": "/next-action",
+          "description": "Write and save the next-action report: the biggest gap and what to do next"
         }
       ]
     }
