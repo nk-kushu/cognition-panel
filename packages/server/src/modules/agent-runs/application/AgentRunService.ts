@@ -22,6 +22,7 @@ const AGENTS_WITH_PROVIDER_CREDENTIALS: ReadonlySet<string> = new Set([
   "research",
   "cognition",
   "oop-coder",
+  "story",
 ]);
 
 /** Whether a run of this agent receives the actor's saved provider keys. */

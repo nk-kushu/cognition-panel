@@ -251,3 +251,20 @@ it("publishes an agent's slash commands from its manifest and rejects malformed 
     expect(strict.plugins().find((plugin) => plugin.id === "assistant")?.errors.length).toBeGreaterThan(0);
   }
 });
+
+it("marks an agent kept out of project chats, and only that agent", async () => {
+  const folder = path.join(plugins, "writer");
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, "agent.ts"), "export const chat = () => 'hi';");
+  await save(folder, {
+    id: "writer",
+    name: "Writer",
+    version: "1.0.0",
+    apiVersion: 1,
+    agents: [{ id: "writer", name: "Writer", directory: ".", entry: "agent.ts", chat: false }],
+  });
+  await catalog.start();
+  expect((await catalog.list()).find((entry) => entry.name === "writer")?.chat).toBe(false);
+  expect(await catalog.find(name("writer"))).toMatchObject({ chat: false });
+  expect((await catalog.list()).find((entry) => entry.name === "coding")).not.toHaveProperty("chat");
+});

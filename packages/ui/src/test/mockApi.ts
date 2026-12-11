@@ -148,13 +148,14 @@ export function mockKushexApi(
     if (route === "/agents")
       return respond({
         entries: [...agents.values()].map(
-          ({ name, updatedAt, displayName, description, plugin, commands }) => ({
+          ({ name, updatedAt, displayName, description, plugin, commands, chat }) => ({
             name,
             updatedAt,
             displayName,
             description,
             plugin,
             ...(commands ? { commands } : {}),
+            ...(chat === false ? { chat } : {}),
           }),
         ),
         nextOffset: null,

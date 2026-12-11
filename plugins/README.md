@@ -27,6 +27,9 @@ be added within an installed agent. Hidden files and symlinks are not shown;
 binary files and files over 512 KB are listed but cannot be edited. Saves check
 each file's revision and reject stale content rather than overwriting newer edits.
 
+An agent with `"chat": false` in its manifest entry is not offered in project chats; another app starts it through
+`POST /projects/:id/agent-runs` (the `story` agent is started from the text-based game's Story Studio this way).
+
 ## Running and debugging from the chat
 
 Open a project, pick an agent in its chat panel and send a message. Each message is one run of the agent's primary file in

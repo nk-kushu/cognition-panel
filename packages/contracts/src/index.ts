@@ -63,6 +63,11 @@ export type PluginAgentContribution = Readonly<{
   directory: string;
   entry: string;
   commands?: readonly AgentCommand[];
+  /**
+   * `false`: the agent is not offered in project chats; another app starts it through the agent-runs API
+   * (e.g. the story agent, started from the text-based game's Story Studio). Default: offered.
+   */
+  chat?: boolean;
 }>;
 export type PluginManifest = Readonly<{
   id: string;
@@ -77,6 +82,8 @@ export type AgentPluginMetadata = Readonly<{
   plugin?: Readonly<{ id: string; name: string }>;
   /** Slash commands from the plugin manifest; absent when the agent declares none. */
   commands?: readonly AgentCommand[];
+  /** `false` when the manifest keeps the agent out of project chats; absent otherwise. */
+  chat?: false;
 }>;
 export type PluginDto = Readonly<{
   id: string;

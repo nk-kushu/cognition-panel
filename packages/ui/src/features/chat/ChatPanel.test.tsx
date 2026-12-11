@@ -616,3 +616,13 @@ it("renders the owning plugin's settings and sends their values with the message
   expect(api.runs[0]).toMatchObject({ configuration: { mode: "thorough" } });
   FakeEventSource.of("run-1").emit({ type: "status", status: "completed" });
 });
+
+it("does not offer agents whose manifest keeps them out of project chats", async () => {
+  mockKushexApi([exampleProject], [exampleAgent, { ...exampleAgent, name: "story", displayName: "Story Writer", chat: false }]);
+  const user = userEvent.setup();
+  render(<KushexPanel />);
+  await user.click(await screen.findByRole("button", { name: "Open Project one" }));
+  await user.click(screen.getByLabelText("Agent"));
+  expect(await screen.findByTitle("reviewer")).toBeInTheDocument();
+  expect(screen.queryByTitle(/Story Writer/)).not.toBeInTheDocument();
+});

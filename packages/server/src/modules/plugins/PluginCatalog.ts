@@ -56,6 +56,7 @@ export class PluginCatalog implements AgentStore {
                 message: "Command names must be unique.",
               })
               .optional(),
+            chat: z.boolean().optional(),
           })
           .strict(),
       ),
@@ -240,6 +241,7 @@ export class PluginCatalog implements AgentStore {
         : {}),
       plugin: { id: registration.plugin.id, name: registration.plugin.name },
       ...(registration.agent.commands?.length ? { commands: registration.agent.commands } : {}),
+      ...(registration.agent.chat === false ? { chat: false as const } : {}),
     };
   }
   private fail(plugin: Discovered, message: string): void {

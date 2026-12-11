@@ -1,0 +1,33 @@
+{
+  "id": "story",
+  "name": "Story Writer",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "agents": [
+    {
+      "id": "story",
+      "name": "Story Writer",
+      "description": "Writes branching stories for the text-based game like a professional writer. Started from Story Studio (Game Admin → Stories: 'Write with AI agent', 'Improve with AI agent', 'Editor's review'); not offered in project chats.",
+      "directory": ".",
+      "entry": "agent.ts",
+      "commands": [
+        {
+          "name": "/new",
+          "argument": "<idea>",
+          "description": "Write a new branching story and save it as a draft"
+        },
+        {
+          "name": "/revise",
+          "argument": "<story> [notes]",
+          "description": "Improve a story in Story Studio and save it back"
+        },
+        {
+          "name": "/review",
+          "argument": "<story>",
+          "description": "An editor's read of a story; changes nothing"
+        }
+      ],
+      "chat": false
+    }
+  ]
+}

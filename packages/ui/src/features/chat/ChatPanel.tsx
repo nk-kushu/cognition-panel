@@ -105,8 +105,11 @@ function ProjectChat({ projectId }: Readonly<{ projectId: string }>) {
   const [configurations, setConfigurations] = useState<Record<string, AgentConfiguration>>({});
   // A host-fixed specialist keeps its identity even when an older thread belongs to another agent.
   const agentName = host.agentName || chat.agentName;
-  const selectedAgent = agents.data?.entries.find((agent) => agent.name === agentName);
-  const known = !!agentName && !!agents.data?.entries.some((agent) => agent.name === agentName);
+  // Agents whose manifest says `chat: false` are not offered in the picker; an app that embeds the chat and pins one
+  // (`agentName`, e.g. Story Studio pins the story agent) can still talk to it.
+  const chatAgents = agents.data?.entries.filter((agent) => agent.chat !== false || agent.name === host.agentName);
+  const selectedAgent = chatAgents?.find((agent) => agent.name === agentName);
+  const known = !!agentName && !!chatAgents?.some((agent) => agent.name === agentName);
   const slash = useSlashCommands(text, selectedAgent?.commands, setText);
 
   useEffect(() => {
@@ -462,7 +465,7 @@ function ProjectChat({ projectId }: Readonly<{ projectId: string }>) {
                 ...(agentName && agents.data && !known
                   ? [{ value: agentName, label: `${agentName} (unavailable)`, disabled: true }]
                   : []),
-                ...(agents.data?.entries.map((agent) => ({
+                ...(chatAgents?.map((agent) => ({
                   value: agent.name,
                   label: `${agent.displayName ?? agent.name}${agent.plugin ? ` · ${agent.plugin.name}` : ""}`,
                 })) ?? []),
