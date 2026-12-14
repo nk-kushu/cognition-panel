@@ -13,6 +13,7 @@ import { buildTranslation, isLocale, LANGUAGE_NAME, sourceTexts, type Locale } f
 import { Translator } from "./src/Translator";
 import { mergeUsage, parseUsage, UsageLedger, type UsageSummary } from "./src/Ledger";
 import { Pitcher } from "./src/Pitcher";
+import { loadWorldLore } from "./src/WorldLore";
 import { Rendition } from "./src/Rendition";
 import { parseStyle } from "./src/session/style";
 
@@ -55,7 +56,9 @@ export async function chat(request: ChatRequest): Promise<string> {
   request.progress(`Models: ${chosen.main} (writer), ${chosen.editor} (editor), ${chosen.fast} (routing)`);
   if (chosen.editor === chosen.main) request.progress(SAME_EDITOR);
 
-  const editor = new Editor(models.bind("editor", chosen.editor, "the editor model"), request.signal);
+  // The game's canon: every idea, scene and review stays inside the same world as the generated cells.
+  const lore = await loadWorldLore(studio, request.progress);
+  const editor = new Editor(models.bind("editor", chosen.editor, "the editor model"), request.signal, lore);
   const tally = new StoryTally();
   const draft = new StoryDraft();
   const ui = studioUiUrl(configuration, process.env);
@@ -76,6 +79,7 @@ export async function chat(request: ChatRequest): Promise<string> {
       story: (ids) => new StoryTools(studio, editor, draft, request.progress, tally, ui, ids, undefined, pinnedId),
       progress: request.progress,
     },
+    lore,
     ...(request.debug ? { debug: request.debug } : {}),
   });
   const run = await agent.run(
@@ -139,7 +143,9 @@ async function runStage(
   const chosen = chosenModels(configuration);
   request.progress(`Models: ${chosen.main} (writer), ${chosen.editor} (editor)`);
   if (chosen.editor === chosen.main) request.progress(SAME_EDITOR);
-  const editor = new Editor(models.bind("editor", chosen.editor, "the editor model"), request.signal);
+  // Translation and saving only move text that already follows the canon: no lore needed there.
+  const lore = stage === "translate" || stage === "saved" ? "" : await loadWorldLore(studio, request.progress);
+  const editor = new Editor(models.bind("editor", chosen.editor, "the editor model"), request.signal, lore);
   // Stages that are one direct model call (ideas, translation) have no kushibot agent run: they record their own trace.
   const recorder = (name: string) =>
     request.debug?.create({ scope: { scopeId: name, projectId: name }, identity: { operationId: randomUUID() } }) ?? null;
@@ -157,7 +163,7 @@ async function runStage(
 
   if (stage === "pitch") {
     request.progress("Pitching four ideas…");
-    const pitcher = new Pitcher(models.bind("main", chosen.main, "the writer model", "none"), request.signal, recorder("story.pitch"));
+    const pitcher = new Pitcher(models.bind("main", chosen.main, "the writer model", "none"), request.signal, recorder("story.pitch"), lore);
     try {
       const again = session.decision === "change";
       // The page's "Suggest ideas" button sends "Suggest ideas" or "Suggest ideas: <what it is about>".
@@ -226,6 +232,7 @@ async function runStage(
       session.decision === "approve" ? session.text : "",
       session.style,
     ),
+    lore,
     ...(request.debug ? { debug: request.debug } : {}),
   });
   // A cheap model now and then answers before it has called the stage's tool: checked in code, and it gets one more try

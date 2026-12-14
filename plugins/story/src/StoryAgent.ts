@@ -24,6 +24,7 @@ import {
 import type { CapabilityContext, CapabilityModel, ICapability } from "./capabilities/Capability";
 import type { CapabilityRegistry } from "./capabilities/CapabilityRegistry";
 import { CapabilityRouter } from "./routing/CapabilityRouter";
+import { withWorldLore } from "./WorldLore";
 
 export type StoryModels = Readonly<Record<CapabilityModel, AgentModelBinding>>;
 
@@ -39,6 +40,8 @@ class StoryWorkflow implements IPolicy<IAgentSetupInput<StoryRequest>, IAgentWor
     private readonly environment: StoryEnvironment,
     /** A step-by-step session names its stage; then no routing happens. */
     private readonly fixed: ICapability | null = null,
+    /** The game's world lore block, put in front of the capability's instructions ("" = none). */
+    private readonly lore: string = "",
   ) {
     this.router = new CapabilityRouter(registry);
   }
@@ -58,7 +61,7 @@ class StoryWorkflow implements IPolicy<IAgentSetupInput<StoryRequest>, IAgentWor
       answers,
       {
         apply: async () => ({
-          instructions: capability.instructions(),
+          instructions: withWorldLore(this.lore, capability.instructions()),
           input: { message: route.message, conversation: task.conversation.slice(-10) },
           tools: capability.tools(context),
           acceptance: { apply: async () => ({ accepted: true, feedback: "Accepted." }) },
@@ -136,13 +139,15 @@ export function createStoryAgent(
     capability?: ICapability;
     models: StoryModels;
     environment: StoryEnvironment;
+    /** The game's world lore block (Game Admin → World Lore); every capability writes inside this canon. */
+    lore?: string;
     debug?: IScopedDebugRecorderFactory;
   }>,
 ): Agent<StoryRequest, StoryAnswer> {
   return new Agent({
     id: "story-agent",
     requestContract: new StoryRequestContract(),
-    workflow: new StoryWorkflow(options.registry, options.models, options.environment, options.capability ?? null),
+    workflow: new StoryWorkflow(options.registry, options.models, options.environment, options.capability ?? null, options.lore ?? ""),
     runtime: new AgentRuntimeFactory({
       gateway: options.models.main.gateway,
       profile: options.models.main.profile,

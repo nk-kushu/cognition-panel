@@ -3,7 +3,7 @@
 Writes branching stories for the text-based game (`cognition/apps/text-based-game`) the way a professional writer works,
 and saves them as **drafts** in Story Studio (Game Admin). A person still adds rooms and prices, translates and publishes.
 
-**Where it runs:** Story Studio (Game Admin, `http://localhost:3001/admin/stories`).
+**Where it runs:** Story Studio (Game Admin, `http://localhost:4001/admin/stories`).
 
 - **Write with AI agent** opens Cognition Panel's own chat (`@kushex/chat`, the same component cognition embeds) pinned to
   this agent. The chat passes `configuration.storySessionId`; each message runs ONE stage and stops with the result and a question:
@@ -18,7 +18,7 @@ and saves them as **drafts** in Story Studio (Game Admin). A person still adds r
 - **Improve with AI agent** / **Editor's review** on a story start one-shot `/revise` / `/review` runs (`services/game_admin/src/storyAgent.ts`).
 - The manifest sets `"chat": false`: the agent is not offered in project chats; a host that pins it (`agentName`) can still use it.
 - Game Admin proxies `/api/cognition/*` to the panel's backend (`http://backend:3000` on the panel's docker network), keeping the
-  browser's Host and Origin; `http://localhost:3001` and `http://backend:3000` are in `KUSHEX_ALLOWED_ORIGINS` (`cognition-panel/.env`).
+  browser's Host and Origin; `http://localhost:4001` and `http://backend:3000` are in `KUSHEX_ALLOWED_ORIGINS` (`cognition-panel/.env`).
 
 | Command | What it does | Writes? |
 |---|---|---|
@@ -53,8 +53,9 @@ Without a command, one kushibot `DecisionUnit` call on the fast model picks the 
 
 ## Configuration
 
-- **API:** `configuration.storyStudioApiUrl` → `STORY_STUDIO_API_URL` → `http://host.docker.internal:3001/api` (Game Admin adds the admin key).
-- **Links in the answer:** `configuration.storyStudioUrl` → `STORY_STUDIO_URL` → `http://localhost:3001/admin`.
+- **World lore:** every run reads `GET /world-lore` (Game Admin → World Lore) and puts the rendered block in front of the pitcher, every capability or stage and the editor. Translation and saving skip it. If it cannot be read, the story is written without it and the progress line says so.
+- **API:** `configuration.storyStudioApiUrl` → `STORY_STUDIO_API_URL` → `http://host.docker.internal:4001/api` (Game Admin adds the admin key).
+- **Links in the answer:** `configuration.storyStudioUrl` → `STORY_STUDIO_URL` → `http://localhost:4001/admin`.
 - **Key:** the OpenRouter key saved in the panel (`story` is in `AGENTS_WITH_PROVIDER_CREDENTIALS`), else `OPENROUTER_API_KEY`.
 
 ## Models (OpenRouter, Zero Data Retention), in `src/OpenRouterModel.ts`

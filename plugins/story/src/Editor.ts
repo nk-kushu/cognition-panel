@@ -3,6 +3,7 @@ import type { AgentModelBinding, ModelUsage } from "kushibot";
 import { CRAFT_RULES } from "./craft";
 import type { Bible } from "./StoryDraft";
 import { ToolUseError } from "./ToolBox";
+import { withWorldLore } from "./WorldLore";
 
 export type SceneNote = { key: string; score: number; issues: string[] };
 /** An issue with the whole story, and the scenes that must change to fix it. */
@@ -83,10 +84,18 @@ export class Editor {
   /** Tokens the editor spent, added to the run's usage. */
   readonly spent = { modelCalls: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningTokens: 0 };
 
+  private readonly instructions: string;
+
   constructor(
     private readonly model: AgentModelBinding,
     private readonly signal: AbortSignal,
-  ) {}
+    /** The game's world lore block: a scene that breaks it (a name, a rule, a creature from another world) is an issue. */
+    lore = "",
+  ) {
+    this.instructions = lore.trim()
+      ? withWorldLore(lore, `${INSTRUCTIONS}\n\nWorld canon: a scene that breaks the WORLD LORE above (its laws, names, peoples, tone or taboos) is a whole-story issue. Name the scene and the broken rule.`)
+      : INSTRUCTIONS;
+  }
 
   async review(input: Readonly<{ title: string; theme: string; bible: Bible; reading: string; keys: readonly string[]; language?: string; setting?: string }>): Promise<Critique> {
     const text = [
@@ -102,10 +111,10 @@ export class Editor {
     const ask = () =>
       this.model.gateway.generate(
         {
-          instructions: INSTRUCTIONS,
+          instructions: this.instructions,
           messages: [{ role: "user", text }],
           maxOutputTokens: this.model.profile.maxOutputTokens,
-          inputTokenUpperBound: new TextEncoder().encode(INSTRUCTIONS + text).byteLength + 2048,
+          inputTokenUpperBound: new TextEncoder().encode(this.instructions + text).byteLength + 2048,
           promptCacheKey: null,
         },
         { operationId: randomUUID(), signal: this.signal, deadlineEpochMs: null, timeoutMs: 300_000 },

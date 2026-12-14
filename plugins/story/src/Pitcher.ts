@@ -3,6 +3,7 @@ import type { AgentModelBinding, IScopedDebugRecorder, ModelUsage } from "kushib
 import { LANGUAGE_NAME, type Locale } from "./session/translate";
 import { styleBrief, type StoryStyle } from "./session/style";
 import { ToolUseError } from "./ToolBox";
+import { withWorldLore } from "./WorldLore";
 
 export const PITCH_LENGTH = [30, 320] as const;
 
@@ -39,6 +40,8 @@ export class Pitcher {
     private readonly signal: AbortSignal,
     /** The panel's debug recorder: without it these direct model calls would leave no events in the run's debugger. */
     private readonly recorder: IScopedDebugRecorder | null = null,
+    /** The game's world lore block: every idea must fit this world ("" = none). */
+    private readonly lore: string = "",
   ) {}
 
   async pitch(language: Locale, style: StoryStyle, idea: string, notes: string, taken: readonly string[]): Promise<string[]> {
@@ -55,12 +58,14 @@ export class Pitcher {
   }
 
   private async ask(language: Locale, style: StoryStyle, idea: string, notes: string, taken: readonly string[], problem: string): Promise<string> {
-    const system =
+    const system = withWorldLore(
+      this.lore,
       `You are the head writer of a dark-fantasy multiplayer text game. Pitch FOUR different ideas for a short branching story, ` +
       `each ONE sentence of ${PITCH_LENGTH[0]}-${PITCH_LENGTH[1] - 40} characters in ${LANGUAGE_NAME[language]}: a protagonist who wants something, the obstacle, and what is at stake. ` +
       "The four must take different angles (a different place within the given landscape, a different protagonist, a different central dilemma), not variations of one. " +
       'Concrete, specific, no clichés (no chosen ones, no ancient prophecies). Answer as ONE JSON object and nothing else: {"pitches": ["...", "...", "...", "..."]}.\n\n' +
-      styleBrief(style);
+        styleBrief(style),
+    );
     const text = [
       idea ? `The author's own idea or direction: "${idea}".` : "The author gave no idea: invent four.",
       notes ? `The author saw earlier ideas and asked for: "${notes}". Follow it.` : "",

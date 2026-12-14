@@ -1,9 +1,9 @@
 import { ToolUseError } from "./ToolBox";
 
 /** Game Admin's API (it adds the admin key itself), reached from the panel container. */
-export const DEFAULT_STUDIO_API_URL = "http://host.docker.internal:3001/api";
+export const DEFAULT_STUDIO_API_URL = "http://host.docker.internal:4001/api";
 /** Where a person opens a saved story in Story Studio (their browser, not the container). */
-export const DEFAULT_STUDIO_UI_URL = "http://localhost:3001/admin";
+export const DEFAULT_STUDIO_UI_URL = "http://localhost:4001/admin";
 
 /** Story Studio refused the request (4xx): told to the model so it can correct the next call. */
 export class StudioRejected extends ToolUseError {}
